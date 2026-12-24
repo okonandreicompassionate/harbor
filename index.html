@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Harbor City — Open World</title>
+
+<style>body.touch:not(.onfoot) .tb.foot,body.touch.onfoot .tb.car{display:none}.tb{font-size:14px}#tL,#tR{font-size:36px}#joy{touch-action:none}</style></head>
+<body>
+<canvas id="gl"></canvas>
+<div style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(8,4,18,.25) 100%),linear-gradient(rgba(255,150,70,.07),transparent 40%,rgba(20,40,90,.1))"></div>
+<div id="hud">
+  <div id="obj" class="panel"><div id="objIcon"><div id="objArrow"></div></div><div><small id="objKind"></small><div id="objTitle">—</div><div id="objDist">—</div></div></div>
+  <div id="tr" class="panel"><div id="clock">17:00</div><div id="district">Harbor Heights</div><div id="trm"><span id="cam">CHASE CAM</span><span id="radio">♪ HARBOR FM</span><span id="lights">LIGHTS</span></div></div>
+  <div id="vit" class="panel"><div id="stars"></div><div id="cash"></div><div id="hp"><div id="hpbar"></div></div><div id="wep"></div></div>
+  <div id="mmwrap"><canvas id="minimap" width="440" height="440"></canvas></div>
+  <div id="fps"></div>
+  <div id="speedo"><canvas id="gauge" width="600" height="420"></canvas><div id="spdBox"><div id="spd">0</div><small>KM/H</small></div><div id="gearBox"><span id="gear">N</span></div></div>
+  <div id="toast" class="panel"></div>
+  <div id="prompt" class="panel"></div>
+  <div id="help" class="panel"><span><kbd>W</kbd><kbd>S</kbd>drive</span><span><kbd>A</kbd><kbd>D</kbd>steer</span><span><kbd>Space</kbd>handbrake</span><span><kbd>F</kbd>get out / in</span><span><kbd>E</kbd>mission</span><span><kbd>Click</kbd><kbd>Space</kbd>shoot</span><span><kbd>Q</kbd>gun</span><span><kbd>N</kbd>next job</span><span><kbd>V</kbd>camera</span><span><kbd>L</kbd>lights</span><span><kbd>R</kbd>radio</span><span><kbd>C</kbd>paint</span><span><kbd>T</kbd>time</span><span><kbd>Esc</kbd>menu</span></div>
+</div>
+<div id="touch"><div class="tb car" id="tL" style="left:16px;bottom:24px;width:96px;height:96px">◀</div><div class="tb car" id="tR" style="left:124px;bottom:24px;width:96px;height:96px">▶</div><div class="tb car" id="tG" style="right:16px;bottom:24px;width:112px;height:112px">GAS</div><div class="tb car" id="tB" style="right:140px;bottom:24px;width:92px;height:92px">BRAKE</div><div class="tb car" id="tH" style="right:28px;bottom:148px;width:72px;height:72px">DRIFT</div><div class="tb foot" id="joy" style="left:22px;bottom:24px;width:140px;height:140px"><div id="knob" style="width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.55);pointer-events:none"></div></div><div class="tb foot" id="tFire" style="right:20px;bottom:24px;width:112px;height:112px">FIRE</div><div class="tb foot" id="tE" style="right:144px;bottom:24px;width:76px;height:76px">TALK</div><div class="tb foot" id="tQ" style="right:232px;bottom:24px;width:72px;height:72px">GUN</div><div class="tb " id="tF" style="right:128px;bottom:124px;width:72px;height:72px">CAR</div><div class="tb car" id="tV" style="right:216px;bottom:124px;width:60px;height:60px">CAM</div><div class="tb " id="tP" style="left:50%;margin-left:-24px;top:12px;width:48px;height:48px">II</div>
+</div>
+<div id="errbox"></div>
+<div id="intro"><div id="introBox">
+  <div id="kick">OPEN WORLD ACTION</div><div id="title">HARBOR CITY</div><div id="sub">Drive. Shoot. Get paid.</div>
+  <div id="loadWrap"><div id="bar"></div></div><div id="loadMsg">Loading…</div>
+  <button id="startBtn">PRESS TO START</button>
+  <label style="display:block;margin-top:12px;font-size:12px;opacity:.75;text-align:center">Your own character (Mixamo .fbx / .glb with skin): <input type="file" class="charFile" accept=".fbx,.glb,.gltf" style="font-size:11px;max-width:180px"></label>
+  <div id="keys"><div><kbd>W</kbd><kbd>↑</kbd> accelerate</div><div><kbd>S</kbd><kbd>↓</kbd> brake / reverse</div><div><kbd>A</kbd><kbd>D</kbd> steer</div><div><kbd>Space</kbd> handbrake / drift</div><div><kbd>F</kbd> get out of / into the car &middot; on foot: <kbd>WASD</kbd> walk, <kbd>Shift</kbd> run, drag to look</div><div><kbd>E</kbd> start mission / shop</div><div><kbd>Click</kbd> or <kbd>Space</kbd> shoot on foot</div><div><kbd>Q</kbd> switch gun</div><div><kbd>N</kbd> pick next job</div><div><kbd>V</kbd> cycle camera (incl. driver’s eyes)</div><div><kbd>Drag</kbd> look around</div><div><kbd>L</kbd> headlights</div><div><kbd>H</kbd> horn</div><div><kbd>R</kbd> radio</div><div><kbd>C</kbd> change paint</div><div><kbd>T</kbd> skip 3 hours</div><div><kbd>X</kbd> reset at home</div></div>
+</div></div>
+<div id="pause"><div id="pbox" class="panel"><h2>PAUSED</h2>
+  <div class="row"><span>Graphics</span><div class="seg"><button class="q" data-q="low">LOW</button><button class="q" data-q="medium">MED</button><button class="q" data-q="high">HIGH</button><button class="q" data-q="ultra">ULTRA</button></div></div>
+  <label><span>Auto-adjust quality</span><input type="checkbox" id="autoq"></label>
+  <label><span>Time of day</span><input type="range" id="tod" min="0" max="23.99" step="0.05"></label>
+  <label><span>Character (Mixamo .fbx / .glb)</span><input type="file" class="charFile" accept=".fbx,.glb,.gltf" style="max-width:170px;font-size:11px"></label>
+  <label><span>Freeze time</span><input type="checkbox" id="freeze"></label>
+  <button id="resume">RESUME</button></div></div>
+<script>
+window.addEventListener('error',function(e){var b=document.getElementById('errbox');if(b){b.style.display='block';b.textContent='Error: '+(e.message||e)+(e.filename?'\n'+e.filename.split('/').pop()+':'+e.lineno:'')}});
+if(!window.WebGLRenderingContext){document.addEventListener('DOMContentLoaded',function(){document.getElementById('loadMsg').textContent='WebGL is not available in this browser.'})}
+</script>
+<script src="./vendor/three-bundle.js"></script>
+<script type="module" src="/src/main.js"></script>
+
+</body>
+</html>
