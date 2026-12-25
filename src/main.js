@@ -1,5 +1,7 @@
 import './style.css';
 import {SKIN_DATA} from './skin-data.js';
+import {initNet} from './net.js';
+import {initSfx} from './sfx.js';
 (function(){
 /* ---- a_core ---- */
 // ===================================================================
@@ -58,7 +60,7 @@ scene.add(camera);
 // ---------- quality presets ----------
 const QUALITY={
   low:   {pr:1.25,shadow:512, msaa:0,bloom:false,traffic:24,radius:3,name:'LOW'},
-  medium:{pr:1.5, shadow:1024,msaa:0,bloom:false,traffic:34,radius:3,name:'MEDIUM'},
+  medium:{pr:1.0, shadow:1024,msaa:0,bloom:false,traffic:34,radius:3,name:'MEDIUM'},
   high:  {pr:2,shadow:2048,msaa:2,bloom:true, traffic:50,radius:5,name:'HIGH'},
   ultra: {pr:2.0, shadow:4096,msaa:4,bloom:true, traffic:60,radius:5,name:'ULTRA'}
 };
@@ -1126,7 +1128,7 @@ function buildLandmarks(){buildHome();buildTraining();buildStadium();buildHQ()}
 
 /* ---- f2_cardata ---- */
 // generated: optimized Toyota vehicle models (WebP textures, meshopt-compressed GLB)
-const CARDATA={moto:"assets/moto.glb",quadra:"assets/quadra.glb",cyber:"assets/cyber.glb",hilux:"assets/hilux.glb",bz4x25:"assets/bz4x25.glb",levin:"assets/levin.glb",bz4x:"assets/bz4x.glb",bus:"assets/bus.glb"};
+const CARDATA={bus:"assets/bus.glb",bz4x25:"assets/bz4x25.glb",moto:"assets/moto.glb",quadra:"assets/quadra.glb",cyber:"assets/cyber.glb",hilux:"assets/hilux.glb",bz4x25:"assets/bz4x25.glb",levin:"assets/levin.glb",bz4x:"assets/bz4x.glb",bus:"assets/bus.glb"};
 
 const IDLE_IN={gp:null,steerRaw:0,throttle:0,brake:0,hand:true};
 // ===================== player car: model + physics =====================
@@ -1286,7 +1288,12 @@ const VEH=[
  {id:'bz4x',name:'Toyota bZ4X',data:'bz4x',fitDims:[1.86,1.65,4.69],yawOffset:PI,paint:/^carpaint$/,glass:/^dark_glass/,trafficSize:[1.86,1.65,4.69],
   cockpit:[.38,1.12,-.05],hood:[0,1.1,-1.25],sit:-.42,col:{off:1.35,R:1},
   head:[.72,.72,-2.15],tail:[.72,.76,2.15],P:SUV_P},
- 
+ {id:'bz4x25',name:'Toyota bZ4X 2025',data:'bz4x25',fitLen:4.69,paint:/^CP_/,glass:/^M_GLASS_/,trafficSize:[1.86,1.65,4.69],
+  cockpit:[.38,1.12,-.05],hood:[0,1.1,-1.25],sit:-.42,col:{off:1.35,R:1},
+  head:[.72,.72,-2.15],tail:[.72,.76,2.15],P:SUV_P},
+ {id:'bus',name:'Toyota Algerian Bus',data:'bus',fitDims:[2.5,3.2,10.5],rotateX:true,paint:/^white_048$/,trafficSize:[2.5,3.2,10.5],
+  cockpit:[.35,2.35,-1.3],hood:[0,1.35,-3.8],sit:-.4,col:{off:1.9,R:1.1},
+  head:[.98,.82,-4.95],tail:[.98,1.05,4.95],P:BUS_P},
 ];
 const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba(255,255,255,.55)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 function loadGLB(src){return new Promise((res,rej)=>{const ld=new THREE.GLTFLoader();if(typeof MeshoptDecoder!=='undefined')ld.setMeshoptDecoder(MeshoptDecoder);
@@ -1344,7 +1351,7 @@ function swingDoor(v){
   (function f(t){const k=Math.min(1,(t-t0)/1100);d.rotation.y=-1.1*Math.sin(Math.PI*k);if(k<1)requestAnimationFrame(f)})(t0);
 }
 // cut the four wheels out of models that have them baked into the body, so they can steer and spin
-const CUTS={quadra:{f:-1.45,r:1.33,y:.41,R:.415,x:.66},cyber:{f:-1.95,r:1.77,y:.42,R:.45,x:.62}};
+const CUTS={quadra:{f:-1.45,r:1.33,y:.41,R:.4,x:.72},cyber:{f:-1.95,r:1.77,y:.42,R:.45,x:.62}};
 function splitWheels(group,sc,W){
   group.updateMatrixWorld(true);const V3=THREE.Vector3,meshes=[],axes={},nodes={};sc.traverse(o=>{if(o.isMesh)meshes.push(o)});
   const inv=sc.matrixWorld.clone().invert(),ax=new V3(1,0,0).transformDirection(inv);
@@ -1384,7 +1391,7 @@ async function buildVehicle(def){
     vis.position.set(-(cos*cx+sin*cz),-fitBox.min.y*k,sin*cx-cos*cz);
   }
   vis.add(sc);
-  if(!['moto','bus','custom','quadra','cyber'].includes(def.id))tilt.scale.x=1.16; // wider body and track
+  if(!['moto','bus','custom','quadra','cyber'].includes(def.id))tilt.scale.x=1.06; // wider body and track
   const cuts=CUTS[def.data]&&splitWheels(group,sc,CUTS[def.data]);
   const spin=[],axs=[],steer=[];
   for(const q of['LF','RF','LR','RR']){
@@ -1582,7 +1589,7 @@ const NPC_MAX=84,LANE=3.5,STOP_D=14.3;
 const NPC_MODEL_MAX=14,NPC_MODEL_COPIES=5,NPC_MODEL_RANGE=170;
 
 const NPC_PAINTS=['#f0eee8','#17212d','#9c2635','#176044','#d49b20','#283e65','#b65d2c','#d5d9de','#3d6b4f','#8c1d2c'];
-const NPC_MODEL_WEIGHTS=[0,.2,.15,.3,.25,.1];
+const NPC_MODEL_WEIGHTS=[0,.3,.2,.45,.05,0,0,0];
 const Alarm={x:0,z:0,r:0,t:0,set(x,z,r){this.x=x;this.z=z;this.r=r;this.t=.6}};
 const Traffic={
   cars:[],active:0,modelPool:[],
@@ -1630,7 +1637,7 @@ const Traffic={
     }
   },
   spawn(c,px,pz,fresh){
-    const sources=Garage.list.slice(0,VEH.length).filter(v=>v&&v.def.trafficSize&&v.def.id!=='moto');
+    const sources=Garage.list.slice(0,VEH.length).filter(v=>v&&v.def.trafficSize&&!['moto','bus','bz4x25'].includes(v.def.id));
     if(!sources.length){c.alive=false;return false}
     const totalWeight=sources.reduce((sum,v)=>sum+(NPC_MODEL_WEIGHTS[VEH.indexOf(v.def)]||0),0);
     if(totalWeight<=0){c.alive=false;return false}
@@ -2171,6 +2178,27 @@ const HELI={mode:'arcade',on:null,t:0,pads:null,
   for(const a of this.pads){if(!a.tower)continue;for(const[from,to,up]of[[a.door,a.roof,1],[a.roof,a.door,0]]){if(Math.hypot(p.x-from[0],p.z-from[2])<1.1&&Math.abs(p.y-from[1])<2){
     p.set(up?to[0]+3:to[0],to[1],up?to[2]+3:to[2]-2.5);cam.init=false;this.t=1.5;if(up&&a.h&&a.h!==this.on)this.reset(a.h);toast(up?'ROOFTOP':'STREET LEVEL',up?'Your helicopter is waiting':'');return}}}}
 };
+let NET=null;
+const netApi={get scene(){return scene},toast:(a,b)=>toast(a,b),
+  me(){const h=HELI.on;if(h)return{kind:'heli',x:h.x,y:h.y,z:h.z,yaw:h.yaw};
+    if(Player.state==='car')return{kind:'car:'+Car.v.def.id,x:Car.pos.x,y:Car.y,z:Car.pos.z,yaw:Car.yaw};
+    const p=Player.pos;return{kind:'foot',x:p.x,y:p.y,z:p.z,yaw:Player.yaw}},
+  make(kind){
+    if(kind==='heli'){const h=HELI.pads&&HELI.pads.map(a=>a.h).find(Boolean);if(!h)return null;const c=h.g.clone(true);c.visible=true;return c}
+    if(kind.startsWith('car:')){const src=Garage.list.find(v=>v.def.id===kind.slice(4)&&v.def.id!=='custom')||Garage.list.find(v=>v.def.id==='levin');return src?cloneVehicle(src,L('#2a6cff')).group:null}
+    const g=new THREE.Group(),part=(w,h,d,x,y,col)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:L(col),roughness:.8}));m.position.set(x,y,0);m.castShadow=true;g.add(m)};
+    part(.5,.65,.28,0,1.15,'#e0472f');part(.3,.3,.3,0,1.65,'#7a4a32');for(const x of[-.14,.14])part(.2,.85,.22,x,.43,'#1f2a44');for(const x of[-.34,.34])part(.14,.62,.16,x,1.14,'#e0472f');return g},
+  label(text){const[c,g]=mkCanvas(256,64);g.fillStyle='#000a';g.fillRect(0,0,256,64);g.fillStyle='#fff';g.font='700 32px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(text,128,34,244);
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:toTex(c,{repeat:false}),depthTest:false}));s.scale.set(3,.75,1);return s}};
+let SFX=null,KNOCKED=new WeakSet();
+function sfx(dt){if(!Audio.ready)return;SFX=SFX||initSfx(Audio);
+  const p=Foc.pos,near=(a,b)=>Math.hypot(a-p.x,b-p.z);let car=99,cop=999,people=0,knock=false;
+  for(const c of Traffic.cars)if(c.alive){const d=near(c.x,c.z);if(d<car&&(c.speed>2||Car.speedKmh>30))car=d}
+  for(const c of Heat.cars)if(c.on&&!c.block)cop=Math.min(cop,near(c.x,c.z));
+  for(const q of Peds.list){if(!q.alive)continue;const d=near(q.x,q.z);if(d<18)people++;if(q.down){if(!KNOCKED.has(q.down)){KNOCKED.add(q.down);if(d<30)knock=true}}}
+  const h=HELI.on,driving=Player.state==='car';
+  SFX.update(dt,{car,cop,people,knock,driving,gear:Car.dyn.s.gear,rpm:Car.rpm,throttle:Input.throttle,
+    heli:h?h.rpm:0,load:h?Math.abs(h.vy)/14+(h.coll||0):0,walk:Player.state==='foot'?Math.abs(Player.speed||0):0,indoor:HOME.indoor(p.x,p.z)})}
 const Player={
   state:'car',               // 'car' | 'foot' | 'approach' | 'enter' | 'exit'
   pos:new THREE.Vector3(),yaw:0,speed:0,camYaw:0,camPitch:.12,phase:0,t:0,view:0,   // view 0 chase 1 far 2 eyes
@@ -2423,7 +2451,7 @@ const Audio={ready:false,radio:true,
   startMusic(){
     const c=this.ctx;this.musicGain=c.createGain();this.musicGain.gain.value=.2;this.musicFilter=c.createBiquadFilter();this.musicFilter.type='lowpass';this.musicFilter.frequency.value=1800;
     this.musicFilter.connect(this.musicGain);this.musicGain.connect(this.master);
-    const bpm=102,step=60/bpm/4;let next=c.currentTime+.2,n=0;
+    const STEP=[60/102/4,60/113/4,60/84/4];let next=c.currentTime+.2,n=0;
     const hz=m=>440*Math.pow(2,(m-69)/12);
     const prog=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],bass=[45,41,36,43];
     const env=(g,t,a,d,v)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0008,t+a+d)};
@@ -2433,18 +2461,19 @@ const Audio={ready:false,radio:true,
     const tick=()=>{
       while(next<c.currentTime+.3){
         const s=n%16,bar=(n/16|0)%4;
-        if([0,6,10].includes(s))kick(next);
+        if((this.st===1?[0,4,8,12]:this.st===2?[0,8]:[0,6,10]).includes(s))kick(next);
         if(s===4||s===12)nz(next,1800,.13,.5,'bandpass');
         if(s===7||s===15)nz(next,2500,.08,.18,'bandpass');
         if(s%2===0)nz(next,7000,.04,s%4===2?.2:.1);else if(Math.random()<.4)nz(next,8000,.03,.06);
-        const bl=[0,3,6,10,12,14];if(bl.includes(s))note(next,bass[bar]+(s===14?7:0),.22,.5,'sine',400);
+        const bl=this.st===1?[2,5,7,10,13,15]:this.st===2?[0,8,11]:[0,3,6,10,12,14];if(bl.includes(s))note(next,bass[bar]+(s===14?7:0),.22,.5,'sine',400);
         if([2,5,8,11,14].includes(s)&&(bar!==3||s!==14))prog[bar].forEach(m=>note(next,m+12,.18,.075,'sawtooth',1500+Math.sin(n*.05)*600));
         if(s===0&&bar%2===0)note(next,prog[bar][2]+24,.9,.05,'triangle',3000);
-        next+=step;n++;}
+        next+=STEP[this.st||0];n++;}
     };
     this._mt=setInterval(tick,60);
   },
-  toggleRadio(){this.radio=!this.radio;return this.radio}
+  toggleRadio(){if(!this.radio){this.radio=true;this.st=0}else if((this.st||0)<2)this.st=(this.st||0)+1;else this.radio=false;
+    if(this.radio)setTimeout(()=>toast(['HARBOR FM · Afrobeats','YARD FM · Amapiano','NIGHT DRIVE · Slow jams'][this.st||0]),60);return this.radio}
 };
 
 /* ---- i_action ---- */
@@ -2582,14 +2611,14 @@ const War={hp:100,cash:500,stars:0,heat:0,w:0,own:[true,false,false,false],ammo:
   this.ret=new THREE.Mesh(new THREE.RingGeometry(.55,.7,24),new THREE.MeshBasicMaterial({color:0xff3344,side:THREE.DoubleSide,depthTest:false}));this.ret.rotation.x=-PI/2;scene.add(this.ret);
   this.tr=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),new THREE.LineBasicMaterial({color:0xffe29a}));this.tr.frustumCulled=false;this.tr.visible=false;scene.add(this.tr)},
  spreadCars(){const spots=[[60,40],[-440,-110],[440,110],[-220,330],[220,-330],[0,550],[550,-220],[-550,220]];
-  [Car.v,...Garage.list.filter(v=>v!==Car.v)].forEach((v,i)=>{v.group.position.set(HOME.ox+[-8,8,-16,16,-24,24,-31,31][i%8],.18,18);v.group.rotation.set(0,0,0);if(v.def.id==='bus')v.group.visible=false});
+  [Car.v,...Garage.list.filter(v=>v!==Car.v)].forEach((v,i)=>{v.group.position.set(HOME.ox+[-8,8,-16,16,-24,24,-31,31][i%8],.18,18);if(['bus','bz4x25'].includes(v.def.id))v.group.position.set(HOME.ox+(v.def.id==='bus'?62:-62),0,7.4);v.group.rotation.set(0,0,0)});
   const f=Car.v;Car.pos.set(f.group.position.x,0,f.group.position.z);Car.yaw=0;Car.vel.set(0,0,0);f.group.position.copy(Car.pos);
   Player.fig||Player.initFig();Player.state='foot';Car.driven=false;Player.pos.set(HOME.ox,HOME.oy,26);Player.yaw=Player.camYaw=PI;Player.speed=0;Player.dirx=undefined;cam.init=false;HOME.load();toast('HOME','Walk in the front door · F to drive')},
  wall(x,z){let hit=false;World.near(x,z,b=>{if(b&&x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)hit=true});return hit},
  see(ax,az,bx,bz){const n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.5);for(let i=1;i<n;i++)if(this.wall(ax+(bx-ax)*i/n,az+(bz-az)*i/n))return false;return true},
  foe(x,z,kind,hp){const f=Humans.randomFig();if(kind==='cop'){f.shirt=L('#14296b');f.pants=L('#0b1020');f.shorts=false}if(kind==='gang'||kind==='boss')f.shirt=L(kind==='boss'?'#f5c431':'#b3141f');if(kind==='target')f.shirt=f.pants=f.skin=L('#ff7a1a');
   this.foes.push({x,z,kind,hp,fig:f,cd:1+Math.random()*1.5,yaw:0,ph:0,dead:0})},
- crime(n){this.stars=Math.min(5,this.stars+n);this.heat=25},
+ crime(n){this.stars=Math.min(5,this.stars+n);this.heat=14},
  pop(snd){const c=Audio.ctx;if(!Audio.ready)return;const t=c.currentTime,b=c.createBuffer(1,c.sampleRate*.12,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.value=snd;s.connect(g);g.connect(Audio.master);s.start(t)},
  targets(){const p=Player.pos,a=[];for(const f of this.foes)if(!f.dead)a.push({x:f.x,z:f.z,o:f,t:'foe',pr:0});
   for(const q of Peds.list)if(q.alive&&!q.dead)a.push({x:q.x,z:q.z,o:q,t:'ped',pr:1});
@@ -2650,7 +2679,7 @@ const War={hp:100,cash:500,stars:0,heat:0,w:0,own:[true,false,false,false],ammo:
   const near=!j&&ACTS.find(a=>d>=0&&Math.hypot(a.x-p.x,a.z-p.z)<9);const pr=near?'E  '+near.n+': '+near.h:Player.prompt(),pe=$('prompt');if(pe.textContent!==pr)pe.textContent=pr;pe.classList.toggle('show',!!pr);
   const fb=$('tH');fb.textContent=Player.active?'FIRE':'DRIFT'}
 };
-const HWT={cars:[],update(dt){const src=Garage.list.filter(v=>v&&v.def.id!=='bus'&&v.def.id!=='moto');if(!src.length)return;
+const HWT={cars:[],update(dt){const src=Garage.list.filter(v=>v&&!['moto','bus','bz4x25'].includes(v.def.id));if(!src.length)return;
   if(!this.cars.length)for(let k=0;k<8;k++){const m=cloneVehicle(src[k%src.length],L(NPC_PAINTS[k%NPC_PAINTS.length])),lane=[-4.6,-1.7,1.7,4.6][k%4];this.cars.push({m,lane,z:HW.z0+k*100,v:rand(19,30)})}
   const p=Foc.pos,len=HW.z1-HW.z0,near=Math.abs(p.x-HW.x)<320;
   for(const c of this.cars){const dir=c.lane<0?1:-1,up=(p.y||0)>3,ahead=(p.z-c.z)*dir,block=up&&Math.abs(p.x-HW.x-c.lane)<2.4&&ahead>0&&ahead<14;
@@ -2707,20 +2736,20 @@ const Heat={cars:[],hp:100,fast:0,bust:0,cd:0,sm:0,prev:0,ready:false,save:0,
  update(dt){if(!this.ready)this.init();if(!this.cars.length)this.make();
   const driving=!Player.active,p=Foc.pos,hit=driving?Car.hit||0:0;Car.hit=0;
   if(hit>5){if(this.hp<=(hit-4)*3)toast('CAR WRECKED','Slow now. Tap FIX or press G to repair');this.hp=Math.max(0,this.hp-(hit-4)*3/(1+UP.arm*.6));cam.shake=Math.min(2,hit/9);this.flash.style.opacity=Math.min(.8,hit/25);
-   const h=Car.hitPoint||p;FX.sparks(h.x,h.z,Math.min(70,hit*4)|0);if(hit>11&&!War.stars&&Car.lastCol&&Car.lastCol.npc){War.crime(1);toast('WANTED','Police saw that crash')}}
+   const h=Car.hitPoint||p;FX.sparks(h.x,h.z,Math.min(70,hit*4)|0);if(hit>20&&!War.stars&&Car.lastCol&&Car.lastCol.npc){War.crime(1);toast('WANTED','Police saw that crash')}}
   else this.flash.style.opacity=Math.max(0,this.flash.style.opacity-dt*2);
   this.sm-=dt;if(this.hp<55&&this.sm<0){this.sm=.06+this.hp*.002;const g=this.hp<25?.08:.5;FX.emit(Car.pos.x-Math.sin(Car.yaw)*1.7,Car.y+1,Car.pos.z-Math.cos(Car.yaw)*1.7,0,1.6,0,1.3,.4,2.2,g,g,g,.45)}
-  this.fast=driving&&Car.speedKmh>150?this.fast+dt:0;if(this.fast>5&&!War.stars){War.crime(1);toast('WANTED','Speeding · police dispatched')}
+  this.fast=driving&&Car.speedKmh>150?this.fast+dt:0;
   const st=War.stars;
   if(this.prev&&!st&&War.hp>0){const pay=this.prev*250;War.cash+=pay;toast('ESCAPED','+$'+pay);this.store()}this.prev=st;
-  if(!st)this.cd=4;this.cd-=dt;if(st&&driving&&this.cd<0){this.cd=3;const live=this.cars.filter(c=>c.on&&!c.block).length;const free=this.cars.filter(c=>!c.on);
-   if(free.length&&live<Math.min(2,st))this.spawn(free[0]);if(st>=4&&free.length>2&&!this.cars.some(c=>c.block)){this.spawn(free[1]);this.spawn(free[2],true);toast('ROADBLOCK AHEAD')}}
+  if(!st)this.cd=7;this.cd-=dt;if(st&&driving&&this.cd<0){this.cd=10;const live=this.cars.filter(c=>c.on&&!c.block).length;const free=this.cars.filter(c=>!c.on);
+   if(free.length&&live<(st>=3?2:1))this.spawn(free[0]);if(st>=4&&free.length>2&&!this.cars.some(c=>c.block)){this.spawn(free[1]);this.spawn(free[2],true);toast('ROADBLOCK AHEAD')}}
   let near=1e9;const blink=(World.clock*7|0)&1;
   for(const c of this.cars){if(!c.on)continue;const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz)||1;
-   if(c.block)c.life-=dt;if(!st||d>170||c.life<0){c.on=c.block=false;c.m.group.visible=false;continue}
-   near=Math.min(near,d);if(d<90&&War.see(c.x,c.z,p.x,p.z))War.heat=Math.max(War.heat,12);
+   if(c.block)c.life-=dt;if(!st||d>110||c.life<0){c.on=c.block=false;c.m.group.visible=false;continue}
+   near=Math.min(near,d);if(d<45&&War.see(c.x,c.z,p.x,p.z))War.heat=Math.max(War.heat,7);
    if(!c.block){const want=Math.atan2(-dx,-dz),diff=Math.atan2(Math.sin(want-c.yaw),Math.cos(want-c.yaw));c.yaw+=clamp(diff,-2.2*dt,2.2*dt);
-    c.off=(c.off||0)-dt;const mine=Math.hypot(Car.vel.x,Car.vel.z),top=(22+st*4)*(1-Math.min(.55,Math.abs(diff)*.4));
+    c.off=(c.off||0)-dt;const mine=Math.hypot(Car.vel.x,Car.vel.z),top=(17+st*4)*(1-Math.min(.55,Math.abs(diff)*.4));
     c.v=damp(c.v,c.off>0?Math.max(0,mine-14):d<9?Math.min(top,Math.max(0,mine-2)):top,c.off>0||d<9?4:1.2,dt);
     const nx=c.x-Math.sin(c.yaw)*c.v*dt,nz=c.z-Math.cos(c.yaw)*c.v*dt;
     for(const t of Traffic.cars)if(t.alive&&!(t.wreck>0)&&Math.hypot(t.x-nx,t.z-nz)<3){t.wreck=8;t.kx=-Math.sin(c.yaw)*c.v*.6;t.kz=-Math.cos(c.yaw)*c.v*.6;t.spin=rand(-4,4);c.v*=.6}
@@ -2883,7 +2912,7 @@ function step(dt){
   if(G.lightsAuto)Car.headlights=Env.night>.45;
   // fixed-step physics
   {const n=Math.max(1,Math.ceil(dt*90-.01));for(let i=0;i<n;i++)Car.update(dt/n)}
-  Player.update(dt);HELI.update(dt);
+  Player.update(dt);HELI.update(dt);sfx(dt);(NET||(NET=initNet(netApi))).update(dt);
   Traffic.update(dt,Foc.pos.x,Foc.pos.z);Peds.update(dt,Foc.pos.x,Foc.pos.z);
   if(P.has('KeyG'))Heat.toggle();Heat.update(dt);bike();SV.update(dt);HWT.update(dt);solids();FX.skid(Car,dt);FX.exhaust(Car,dt);if(Car.hitPoint){FX.sparks(Car.hitPoint.x,Car.hitPoint.z);Car.hitPoint=null}
   Audio.update(Car,dt,G.camMode===3&&!Player.active);
@@ -2893,6 +2922,17 @@ function step(dt){
   if(G.toastT>0){G.toastT-=dt;if(G.toastT<=0)$('toast').classList.remove('show')}
   if(G.camMode===3&&!Player.active)drawCluster(Car.speedKmh,Car.rpm,Car.reverse?'R':Car.gear+1,Env.night);
 }
+// don't draw what you can barely see: hide far models just for this frame
+const HIDDEN=[];
+function cullFar(){const c=camera.position,low=qualityKey==='low',test=(o,d)=>{if(o&&o.visible&&Math.hypot(o.position.x-c.x,o.position.z-c.z)>d){o.visible=false;HIDDEN.push(o)}};
+  const car=low?70:110;
+  for(const m of Traffic.modelPool){if(!m.noShadow){m.noShadow=true;m.root.traverse(o=>o.castShadow=false)}test(m.root,car)}
+  for(const v of Garage.list){const cast=v===Car.v&&v.def.id!=='moto';if(v.cast!==cast){v.cast=cast;v.group.traverse(o=>o.castShadow=cast)}if(v!==Car.v)test(v.group,v.def.id==='moto'?35:['bus','bz4x25'].includes(v.def.id)?40:car*.7)}
+  if((cullFar.n=(cullFar.n||0)+1)%120===1)for(const o of scene.children){let n=0;o.traverse(m=>{if(m.isMesh)n++});if(o.type==='Group'&&!o.name&&n>100)o.traverse(m=>m.castShadow=false)}
+  for(const x of HWT.cars)test(x.m.group,car*1.4);
+  if(HELI.pads)for(const a of HELI.pads)if(a.h&&a.h!==HELI.on)test(a.h.g,low?100:170);
+  for(const o of scene.children)if(o.name==='Sketchfab_Scene')test(o,low?110:170)}
+function uncull(){for(const o of HIDDEN)o.visible=true;HIDDEN.length=0}
 function frame(now){renderer.shadowMap.autoUpdate=false;G.sf=(G.sf||0)+1;if(G.sf%(qualityKey==='low'?4:qualityKey==='medium'?2:1)===0)renderer.shadowMap.needsUpdate=true;
   requestAnimationFrame(frame);
   let dt=Math.min((now-last)/1000,.1);last=now;
@@ -2905,7 +2945,7 @@ function frame(now){renderer.shadowMap.autoUpdate=false;G.sf=(G.sf||0)+1;if(G.sf
   FX.update(sdt);updateCamera(G.state==='play'?dt:Math.min(dt,.02));
   updateLightRig(Foc.pos);updateHUD(dt);
   gradePass.uniforms.uTime.value=now/1000;gradePass.uniforms.uSpeed.value=damp(gradePass.uniforms.uSpeed.value,clamp((Car.speedKmh-90)/180,0,1)*(G.camMode===3?.8:1),3,dt);
-  composer.render();
+  cullFar();composer.render();uncull();
   Input.endFrame();
 }
 function autoQuality(){
@@ -2915,7 +2955,7 @@ function autoQuality(){
   if(slowS>=2&&resScale>.65){resScale=Math.max(.65,resScale-.15);buildComposer();slowS=0;G.lowT=0;return}
   if(fastS>=8&&resScale<1){resScale=Math.min(1,resScale+.15);buildComposer();fastS=0}
   if(G.fps<28){G.lowT++;if(G.lowT>=4){const order=['ultra','high','medium','low'],k=order.indexOf(qualityKey);if(k<order.length-1){setQuality(order[k+1]);toast('QUALITY → '+quality.name,'Auto-adjusted for performance');syncMenu()}G.lowT=0}}else G.lowT=0}
-G.autoQ=false;
+G.autoQ=true;
 
 // ---- menus
 function togglePause(on){
